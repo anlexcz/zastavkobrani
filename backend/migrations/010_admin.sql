@@ -1,0 +1,6 @@
+CREATE TABLE admin_audit(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),actor_user_id uuid REFERENCES users(id),occurred_at timestamptz NOT NULL DEFAULT now(),action_type text NOT NULL,target_type text,target_id text,reason text,before_json jsonb,after_json jsonb);
+CREATE TABLE import_change_candidates(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),import_id uuid NOT NULL REFERENCES source_imports(id),change_type text NOT NULL,status text NOT NULL,evidence_json jsonb NOT NULL,decided_by uuid REFERENCES users(id),decided_at timestamptz,reason text);
+CREATE TABLE map_change_sets(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),status text NOT NULL,created_by uuid REFERENCES users(id),created_at timestamptz DEFAULT now(),approved_by uuid REFERENCES users(id),approved_at timestamptz,reason text);
+CREATE TABLE map_change_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),change_set_id uuid NOT NULL REFERENCES map_change_sets(id),candidate_id uuid REFERENCES import_change_candidates(id),change_type text NOT NULL,target_id uuid,payload jsonb NOT NULL);
+ALTER TABLE map_versions ADD COLUMN approved_change_set_id uuid REFERENCES map_change_sets(id);
+ALTER TABLE territory_geo_assignments ADD COLUMN audit_change_id uuid REFERENCES admin_audit(id);
