@@ -1,0 +1,2 @@
+# Initial map draft
+Install Python shapely 2. Run prepare-map.py with PID JSON, RUIAN GeoJSON and output manifest paths. Inspect review output before publication. Run import-map.mjs with manifest path and existing PGPASSWORD. Initial import only; never overwrites a map. All GPS points disabled. No map publication or transport classification yet. Center-based assignment and names of combined districts are provisional; cross-boundary groups are not silently assigned when center is outside.
