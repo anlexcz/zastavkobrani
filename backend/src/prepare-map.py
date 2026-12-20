@@ -38,7 +38,7 @@ def locate(lon,lat):
 territories=[]; review=[]
 for g in data['stopGroups']:
  name=g['name']
- if name=='Chrášťany, Scania-Label': continue
+ if name.replace(' ', '')=='Chrášťany,Scania-Label': continue
  center=locate(g['avgLon'],g['avgLat'])
  points=[dict(id=s['id'],areas=locate(s['lon'],s['lat'])) for s in g['stops']]
  if name=='Zmrzlík': area='Kopanina'

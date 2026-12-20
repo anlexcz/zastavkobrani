@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {createApi} from '../src/http.mjs';
+test('map endpoint returns supplied map',async()=>{const server=createApi(async()=>{},async()=>({state:'draft',territories:[]}));await new Promise(r=>server.listen(0,'127.0.0.1',r));try{const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/map');assert.equal(r.status,200);assert.equal((await r.json()).state,'draft');}finally{await new Promise(r=>server.close(r));}});

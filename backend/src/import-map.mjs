@@ -2,6 +2,8 @@ import pg from 'pg';
 import {readFile} from 'node:fs/promises';
 import {readConfig} from './config.mjs';
 const m=JSON.parse(await readFile(process.argv[2],'utf8'));
+if(m.review.length)throw Error('Unresolved geographic assignments');
+if(new Set(m.areas.map(a=>a.code)).size!==m.areas.length || new Set(m.territories.flatMap(t=>t.stops)).size!==m.territories.reduce((n,t)=>n+t.stops.length,0))throw Error('Duplicate manifest identity');
 const c=new pg.Client({...readConfig().database,query_timeout:0});await c.connect();
 const q=(s,a=[])=>c.query(s,a), one=async(s,a)=> (await q(s,a)).rows[0];
 try{
@@ -25,6 +27,16 @@ try{
  await q("INSERT INTO territory_geo_assignments(territory_id,map_version_id,area_id,assignment_method) VALUES($1,$2,$3,$4)",[id,v,areas.get(t.area),t.method]);
  await q("INSERT INTO current_ownership(territory_id) VALUES($1)",[id]);
  const stops=await q('SELECT source_stop_id,lat,lon FROM source_stops_snapshot WHERE import_id=$1 AND source_group_id=$2',[source.id,gid]);
+ if(stops.rowCount!==t.stops.length)throw Error('Incomplete source group: '+t.name);
+ const lines=await q("SELECT DISTINCT l.type,l.name FROM source_lines_snapshot l JOIN source_stops_snapshot ss ON ss.import_id=l.import_id AND ss.source_stop_id=l.source_stop_id WHERE ss.import_id=$1 AND ss.source_group_id=$2",[source.id,gid]);
+ const cats=new Set();
+ for(const l of lines.rows){
+ const type=String(l.type).toLowerCase();
+ const direct={metro:'metro',train:'train',tram:'tram',trolleybus:'trolleybus',ferry:'ferry',funicular:'funicular'};
+ if(direct[type])cats.add(direct[type]);
+ else if(type==='bus' && /^\\d+$/.test(l.name||'')){const n=Number(l.name);if(n>=100&&n<=299||n>=901&&n<=915)cats.add('urban_bus');else if(n>=300&&n<=899||n>=951&&n<=960)cats.add('regional_bus');}
+ }
+ for(const cat of cats)await q("INSERT INTO territory_transport_categories(territory_id,category_code,valid_from_map_version_id,classification_origin) VALUES($1,$2,$3,'provisional_pid')",[id,cat,v]);
  for(const s of stops.rows){
  const p=(await one("INSERT INTO capture_points(territory_id,source_stop_id,origin) VALUES($1,$2,'pid') RETURNING id",[id,s.source_stop_id])).id;
  await q("INSERT INTO capture_point_versions(capture_point_id,map_version_id,lat,lon,radius_m,enabled,reason) VALUES($1,$2,$3,$4,30,false,'Pending GPS review')",[p,v,s.lat,s.lon]);
