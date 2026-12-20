@@ -383,7 +383,7 @@ $("confirm-yes").onclick=()=>{
 };
 $("maintain").onclick=()=>doGpsAction("maintain");
 $("daily-visit").onclick=()=>doGpsAction("visit");
-$("reset").onclick=()=>{if(!confirm("Opravdu resetovat testovací data linky 22?"))return;gameStorage.removeItem(STORAGE);state=init(true);persist();selectedStop=null;note("Test byl vynulován.");openScreen("profile")};
+$("reset").onclick=()=>{if(!confirm("Opravdu resetovat testovací data linky 22?"))return;gameStorage.removeItem(STORAGE);state=init(!databaseMap);persist();selectedStop=null;note("Test byl vynulován.");openScreen("profile")};
 gpsController=createGpsController({map,maplibregl,render,note,$});
 window.addEventListener("storage",e=>{if(e.key===STORAGE){state=load();render()}});
 function restoreRoute(){
