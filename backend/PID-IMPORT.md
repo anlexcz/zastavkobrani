@@ -1,0 +1,4 @@
+# PID source import
+Run from backend: node src/import-pid.mjs C:\\path\\stops.json
+Use the existing PGPASSWORD environment variable. Set PID_ARCHIVE_DIR to a private directory outside the web root (required for deployment). Default local archive is ../private-data/pid; deny /private-data in Apache before use or set an external directory.
+The importer archives raw bytes, validates format 3, serializes imports and commits snapshots atomically. Duplicate hashes are no-ops; older snapshots are rejected. Group continuity is based on overlapping platform IDs; splits and merges are pending review. Stop additions, removals and changes are pending candidates, not map changes. First import establishes baseline. No game map is published. Proximity matching, approval UI and automatic map publication are subsequent work.
