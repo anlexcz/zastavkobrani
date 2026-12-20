@@ -14,7 +14,19 @@ import {createProfileScreen} from "./js/screens/profile.js";
 import {createStopScreen} from "./js/screens/stop.js";
 import {createMapLayerControls} from "./js/ui.js";
 // Celopražský statický výřez auditu PID 19. 11. 2026, bez odhadovaných bodů.
-const STOPS = PID_PRAGUE;
+const databaseMode=location.hostname==="zastavkobrani.local";
+let databaseMap=null;
+if(databaseMode){
+ try{
+ const response=await fetch("/api/map",{cache:"no-store"});
+ if(!response.ok)throw Error("HTTP "+response.status);
+ databaseMap=await response.json();
+ if(!Array.isArray(databaseMap.territories)||!databaseMap.territories.length)throw Error("Prázdná mapa");
+ }catch(error){const el=document.getElementById("map-error");el.hidden=false;el.textContent="Databázová mapa nedostupná: "+error.message;throw error;}
+}
+const STOPS = databaseMap?databaseMap.territories.map(t=>({...t,points:t.points.map(p=>({...p,platform:p.platform||"",cats:t.cats,insidePrague:false,review:"GPS dosud neschváleno"}))})):PID_PRAGUE;
+if(databaseMap)document.querySelector(".test-label").textContent="DATABÁZOVÁ MAPA · LOKÁLNÍ DEMO";
+const gameStorage=databaseMap?{getItem:k=>localStorage.getItem(k+"-db-"+databaseMap.version),setItem:(k,v)=>localStorage.setItem(k+"-db-"+databaseMap.version,v),removeItem:k=>localStorage.removeItem(k+"-db-"+databaseMap.version)}:localStorage;
 // Index pro opakované přístupy k herním územím bez lineárního procházení celé Prahy.
 const STOP_BY_ID = new Map(STOPS.map(stop => [stop.id, stop]));
 // Dva testovací profily, sdílející stav pouze v tomto prohlížeči.
@@ -27,9 +39,9 @@ const mapLayers=createMapLayerControls({$,getMap:()=>map,setMapOverlayVisibility
 // Herní stav má jednoho vlastníka; obrazovky čtou aktuální stav přes rozhraní.
 const gameModel=createGameModel({STOPS,PLAYERS,ROUTE_22_SEED,RULES,captureBreakdown,holdingBreakdown,ACTIVE_SCORE_BONUSES,getState:()=>state,persist:()=>persist()});
 const {challengeStopForDay,init,award,captureScore,holdingScore,closeDays,spentAP,remaining,owned,total,challengeStop,visitsFor}=gameModel;
-function load(){return loadStoredGame(()=>init())}
+function load(){return loadStoredGame(()=>init(!databaseMap),gameStorage)}
 let state=load(),selectedStop=null;
-function persist(){saveStoredGame(state)}
+function persist(){saveStoredGame(state,gameStorage)}
 let gpsController=null;
 function stopLocationState(stop){return deriveStopLocationState(stop,gpsController?.snapshot())}
 // MapLibre + vlastní vektorový styl. Herní stav zůstává oddělený od podkladu.
@@ -49,7 +61,7 @@ map.on("load",()=>{
     note("");
     $("sheet").scrollTop=0;
     openScreen("stop");
-  },PLAYERS,state.stops);
+  },PLAYERS,state.stops,databaseMap);
   mapLayers.setReady(true);
   setMapOverlayVisibility(map,mapLayers.prefs());
   render();
@@ -371,7 +383,7 @@ $("confirm-yes").onclick=()=>{
 };
 $("maintain").onclick=()=>doGpsAction("maintain");
 $("daily-visit").onclick=()=>doGpsAction("visit");
-$("reset").onclick=()=>{if(!confirm("Opravdu resetovat testovací data linky 22?"))return;localStorage.removeItem(STORAGE);state=init(true);persist();selectedStop=null;note("Test byl vynulován.");openScreen("profile")};
+$("reset").onclick=()=>{if(!confirm("Opravdu resetovat testovací data linky 22?"))return;gameStorage.removeItem(STORAGE);state=init(true);persist();selectedStop=null;note("Test byl vynulován.");openScreen("profile")};
 gpsController=createGpsController({map,maplibregl,render,note,$});
 window.addEventListener("storage",e=>{if(e.key===STORAGE){state=load();render()}});
 function restoreRoute(){

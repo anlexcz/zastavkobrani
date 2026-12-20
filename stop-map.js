@@ -4,6 +4,7 @@
 const PLATFORM_ZOOM = 16;
 const TERRITORY_AREA_ZOOM = 14.5;
 let stopMapInitialized = false;
+let activeStrategic={type:'FeatureCollection',features:[]},activeBoundaries=[];
 let clusterPlayers = [];
 let territoryPoints = [];
 let lastOwnershipSignature = null;
@@ -23,7 +24,7 @@ const MAP_OVERLAY_LAYER_IDS = Object.freeze({
   stops:["game-territory","game-cluster","game-cluster-count","game-territory-label",
     "game-platform","game-platform-metro","game-platform-label",
     "game-territory-area-fill","game-territory-area-outline"],
-  polygons:["game-strategic-fill","game-owner-border-glow","game-owner-border","game-owner-border-highlight"]
+  polygons:["game-district-fill","game-district-line","game-strategic-fill","game-owner-border-glow","game-owner-border","game-owner-border-highlight"]
 });
 let mapOverlayState = {stops:true,polygons:true};
 
@@ -207,9 +208,12 @@ function createRingIcon(iconId, map, players) {
   map.addImage(iconId,context.getImageData(0,0,104,104),{pixelRatio:2});
 }
 
-function installStopMap(map, territories, showTerritory, players=[], ownership={}) {
+function installStopMap(map, territories, showTerritory, players=[], ownership={}, databaseMap=null) {
   if(stopMapInitialized) return;
   stopMapInitialized=true;
+  activeStrategic=databaseMap?geoCollection([]):PID_STRATEGIC_POLYGONS;
+  activeBoundaries=databaseMap?[]:PID_OWNER_BOUNDARIES;
+  if(databaseMap){map.addSource('game-districts',{type:'geojson',data:geoCollection(databaseMap.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{name:a.name}})))});map.addLayer({id:'game-district-fill',type:'fill',source:'game-districts',paint:{'fill-color':'#758c9b','fill-opacity':0.09}});map.addLayer({id:'game-district-line',type:'line',source:'game-districts',paint:{'line-color':'#9aaab5','line-width':1.4,'line-opacity':0.8}});}
   clusterPlayers=players;
   territoryPoints=territories;
   currentOwnership=ownership;
@@ -227,14 +231,14 @@ function installStopMap(map, territories, showTerritory, players=[], ownership={
   const platformFeatures=platformGeoJSON(territories,ownership,players);
   // Vizuální strategické oblasti: maximálně 390 m od reprezentativní PID group.
   // NEJSOU to capture zones; jejich geometrie se při změně vlastníka nemění.
-  const strategicFeatures=PID_STRATEGIC_POLYGONS.features.map(f=>({
+  const strategicFeatures=activeStrategic.features.map(f=>({
     ...f,properties:{...f.properties,
       color:ownerColor(f.properties.territoryId,ownership,players),
       owned:players.some(p=>p.id===ownership[f.properties.territoryId]?.owner)?1:0}
   }));
   map.addSource("game-strategic",{type:"geojson",data:geoCollection(strategicFeatures)});
   map.addSource("game-owner-borders",{type:"geojson",
-    data:ownerBoundaryGeoJSON(PID_OWNER_BOUNDARIES,ownership,players)});
+    data:ownerBoundaryGeoJSON(activeBoundaries,ownership,players)});
   // Trvalý georeferencovaný katalog (neshlukovaný) pro všechny úrovně mapy.
   map.addSource("game-stop-points",{type:"geojson",data:initialTerritories});
   map.addSource("game-territories",{
@@ -359,10 +363,10 @@ function refreshStopMapColors(map,ownership,players,selectedId) {
     map.getSource("game-territories").setData(refreshedTerritories);
     map.getSource("game-stop-points").setData(refreshedTerritories);
     map.getSource("game-owner-borders").setData(
-      ownerBoundaryGeoJSON(PID_OWNER_BOUNDARIES,ownership,players));
+      ownerBoundaryGeoJSON(activeBoundaries,ownership,players));
     map.getSource("game-platforms").setData(platformGeoJSON(territoryPoints,ownership,clusterPlayers));
     const strategic=map.getSource("game-strategic");
-    if(strategic)strategic.setData(geoCollection(PID_STRATEGIC_POLYGONS.features.map(f=>({
+    if(strategic)strategic.setData(geoCollection(activeStrategic.features.map(f=>({
       ...f,properties:{...f.properties,
         color:ownerColor(f.properties.territoryId,ownership,players),
         owned:players.some(p=>p.id===ownership[f.properties.territoryId]?.owner)?1:0}
