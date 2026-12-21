@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$AuditPath,
     [string]$PasswordFile,
-    [switch]$Apply
+    [switch]$Apply,
+    [switch]$CategoryReview
 )
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $AuditPath -PathType Leaf)) { throw "Audit file not found" }
@@ -23,7 +24,8 @@ try {
     }
     Push-Location $PSScriptRoot
     try {
-        $nodeArgs = @('src/apply-transport-audit.mjs', $AuditPath)
+        $script = if ($CategoryReview) { 'src/apply-category-review.mjs' } else { 'src/apply-transport-audit.mjs' }
+        $nodeArgs = @($script, $AuditPath)
         if ($Apply) { $nodeArgs += '--apply' }
         & node.exe @nodeArgs
         if ($LASTEXITCODE -ne 0) { throw "Audit repair failed ($LASTEXITCODE)" }

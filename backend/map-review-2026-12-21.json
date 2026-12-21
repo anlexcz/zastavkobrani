@@ -1,0 +1,136 @@
+{
+  "review_id": "initial-draft-2026-12-21-exceptions",
+  "map_version": "edf42bdf-f670-4976-937c-bb90720c3f49",
+  "pid_sha256": "ca3101fef220e8fb42116013de638ee2730ec95962fb66ac9a12f7e3c6117efc",
+  "decisions": [
+    {
+      "id": "02bea1e1-e751-4e4e-9fde-97e0fefa4820",
+      "name": "Delta",
+      "category": "urban_bus",
+      "origin": "manual_review",
+      "pointIds": [
+        "9729/1"
+      ],
+      "reason": "User-approved retained historical transport category, 2026-12-21; no regular service in audited GTFS",
+      "evidence": {
+        "pid_generated": "2026-12-20T04:08:20",
+        "gtfs_sha256": "6ff402f30d42339b841b46922bb3ddca643a6b9131857baa042a11a23b6a5362",
+        "source": "PID audit 2026-12-21 and project documents 01/04; historical catalogue 2026-11-19",
+        "lines": []
+      }
+    },
+    {
+      "id": "20dd5ebd-4ffe-4478-ae13-f63d6629f6c8",
+      "name": "Filadelfie",
+      "category": "urban_bus",
+      "origin": "manual_review",
+      "pointIds": [
+        "3300/1"
+      ],
+      "reason": "User-approved retained historical transport category, 2026-12-21; no regular service in audited GTFS",
+      "evidence": {
+        "pid_generated": "2026-12-20T04:08:20",
+        "gtfs_sha256": "6ff402f30d42339b841b46922bb3ddca643a6b9131857baa042a11a23b6a5362",
+        "source": "PID audit 2026-12-21 and project documents 01/04; historical catalogue 2026-11-19",
+        "lines": []
+      }
+    },
+    {
+      "id": "3d2a649f-01e8-4995-aca8-9a1c91662731",
+      "name": "Sídliště Uhříněves",
+      "category": "urban_bus",
+      "origin": "provisional_pid",
+      "pointIds": [
+        "2758/1",
+        "2758/2"
+      ],
+      "reason": "PID snapshot: regular bus line 229; GTFS discrepancy remains; provisional source classification",
+      "evidence": {
+        "pid_generated": "2026-12-20T04:08:20",
+        "gtfs_sha256": "6ff402f30d42339b841b46922bb3ddca643a6b9131857baa042a11a23b6a5362",
+        "source": "PID audit 2026-12-21 and project documents 01/04; historical catalogue 2026-11-19",
+        "lines": [
+          "229"
+        ]
+      }
+    },
+    {
+      "id": "46ed6616-6dbe-4946-8a5a-015dcabcc97b",
+      "name": "Nádraží Krč",
+      "category": "urban_bus",
+      "origin": "manual_review",
+      "pointIds": [
+        "1048/2"
+      ],
+      "reason": "User-approved retained historical transport category, 2026-12-21; no regular service in audited GTFS",
+      "evidence": {
+        "pid_generated": "2026-12-20T04:08:20",
+        "gtfs_sha256": "6ff402f30d42339b841b46922bb3ddca643a6b9131857baa042a11a23b6a5362",
+        "source": "PID audit 2026-12-21 and project documents 01/04; historical catalogue 2026-11-19",
+        "lines": []
+      }
+    },
+    {
+      "id": "a0a4586e-eb1c-4dd1-8bf3-dadfaf2653f7",
+      "name": "Praha-Krč",
+      "category": "train",
+      "origin": "manual_review",
+      "pointIds": [
+        "1048/301"
+      ],
+      "reason": "User-approved retained historical transport category, 2026-12-21; no regular service in audited GTFS",
+      "evidence": {
+        "pid_generated": "2026-12-20T04:08:20",
+        "gtfs_sha256": "6ff402f30d42339b841b46922bb3ddca643a6b9131857baa042a11a23b6a5362",
+        "source": "PID audit 2026-12-21 and project documents 01/04; historical catalogue 2026-11-19",
+        "lines": []
+      }
+    },
+    {
+      "id": "d55d8555-8ea9-4946-929a-c5969786212c",
+      "name": "Praha-Zlíchov",
+      "category": "train",
+      "origin": "manual_review",
+      "pointIds": [
+        "147/301"
+      ],
+      "reason": "User-approved retained historical transport category, 2026-12-21; no regular service in audited GTFS; document 04 confirms train",
+      "evidence": {
+        "pid_generated": "2026-12-20T04:08:20",
+        "gtfs_sha256": "6ff402f30d42339b841b46922bb3ddca643a6b9131857baa042a11a23b6a5362",
+        "source": "PID audit 2026-12-21 and project documents 01/04; historical catalogue 2026-11-19",
+        "lines": []
+      }
+    }
+  ],
+  "merges": [
+    {
+      "sourceId": "0bfd8c4b-eaec-4559-8dd5-333ada6e5be3",
+      "sourceName": "Hlavní nádraží (v ul.Opletalova)",
+      "sourcePoints": [
+        "142/461"
+      ],
+      "targetName": "Hlavní nádraží",
+      "targetKnownPoints": [
+        "142/1",
+        "142/2",
+        "142/3",
+        "142/101",
+        "142/102"
+      ],
+      "reason": "User-approved initial draft merge 2026-12-21; project documents 03/04"
+    }
+  ],
+  "deferred": [
+    {
+      "id": "6fba60e5-d1b4-4d45-83dd-631415a4f0ce",
+      "name": "Schorova",
+      "reason": "User-approved: substitute-only bus X25/X94, no active category"
+    },
+    {
+      "id": "eb5bbed0-f6c5-4d12-b185-2b77d1072391",
+      "name": "Libeňský most",
+      "reason": "User-approved: substitute-only bus X25/X94, no active category"
+    }
+  ]
+}

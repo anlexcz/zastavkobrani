@@ -2,9 +2,9 @@
 export const mapQueries = {
  version: "SELECT v.id AS version,v.state,v.source_import_id,i.content_sha256 AS source_hash FROM map_versions v LEFT JOIN source_imports i ON i.id=v.source_import_id WHERE v.state='active' OR (v.state='draft' AND $1::boolean) ORDER BY (v.state='active') DESC,v.created_at DESC,v.id LIMIT 1",
  areas: "SELECT a.id,a.name,g.game_geometry AS geometry FROM geo_area_versions g JOIN geo_areas a ON a.id=g.area_id WHERE g.map_version_id=$1 ORDER BY a.name,a.id",
- territories: `SELECT t.id,t.display_name AS name,t.map_lat AS lat,t.map_lon AS lon,x.area_id AS "areaId",o.owner_user_id AS "ownerId"
+ territories: `SELECT t.id,t.display_name AS name,t.map_lat AS lat,t.map_lon AS lon,x.area_id AS "areaId",o.owner_user_id AS "ownerId", coalesce(a.aliases, ARRAY[]::uuid[]) AS "mergedFrom"
  FROM territory_geo_assignments x JOIN territories t ON t.id=x.territory_id
- LEFT JOIN current_ownership o ON o.territory_id=t.id WHERE x.map_version_id=$1 ORDER BY t.id`,
+ LEFT JOIN current_ownership o ON o.territory_id=t.id LEFT JOIN (SELECT canonical_territory_id,array_agg(id ORDER BY id) AS aliases FROM territories WHERE status='retired' AND canonical_territory_id IS NOT NULL GROUP BY canonical_territory_id) a ON a.canonical_territory_id=t.id WHERE x.map_version_id=$1 ORDER BY t.id`,
  points: `WITH metro AS (
  SELECT DISTINCT source_stop_id FROM source_lines_snapshot WHERE import_id=$2 AND lower(type)='metro'
  )

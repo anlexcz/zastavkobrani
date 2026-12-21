@@ -28,3 +28,13 @@ test('strategic cells are generated from live UUIDs and duplicate centres are om
  assert.ok(result.boundaries.some(([a,b])=>a==='other'&&b==='uuid'));
  assert.equal(buildStrategicMap([t,{...t,id:'other'}]).strategic.features.length,0);
 });
+test('approved merge preserves both legacy identities and retired UUID without guessing other mergers',async()=>{
+ const {normalizeDatabaseMap,buildLegacyAliases}=await import('../js/database-map.js');
+ const second={id:'old2',points:[{id:'2/1',insidePrague:true}]};
+ const merged={...t,points:[...t.points,{sourceStopId:'2/1'}]};
+ assert.equal(buildLegacyAliases([merged],[...legacy,second]).size,0);
+ const {aliases}=normalizeDatabaseMap({territories:[{...merged,mergedFrom:['retired']}]},[...legacy,second]);
+ assert.equal(aliases.get('old'),'uuid');
+ assert.equal(aliases.get('old2'),'uuid');
+ assert.equal(aliases.get('retired'),'uuid');
+});

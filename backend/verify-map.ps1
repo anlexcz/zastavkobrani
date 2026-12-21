@@ -34,6 +34,7 @@ foreach ($t in $map.territories) {
     areas = $areas.Count
     territories = $territories.Count
     points = $points.Count
+    mergedTerritories = @($map.territories | Where-Object { $_.mergedFrom.Count -gt 0 } | Select-Object id,name,mergedFrom)
     missingCategories = $missingModes.Count
     missingCategorySample = @($missingModes | Select-Object -First 12)
     missingCategoryNames = if ($FullNames) { $missingModes } else { @() }

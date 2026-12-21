@@ -15,10 +15,11 @@ export function buildLegacyAliases(stops,legacy) {
   }
  }
  const aliases=new Map();
- for(const [id,possible] of candidates)if(possible.size===1){
-  const old=[...possible][0];
-  if(reverse.get(old).size===1)aliases.set(old,id);
+ const approvedMerged=new Set(stops.filter(s=>s.mergedFrom?.length).map(s=>s.id));
+ for(const [id,possible] of candidates)if(possible.size===1||approvedMerged.has(id)){
+  for(const old of possible)if(reverse.get(old).size===1)aliases.set(old,id);
  }
+ for(const stop of stops)for(const old of stop.mergedFrom||[])aliases.set(old,stop.id);
  return aliases;
 }
 export function normalizeDatabaseMap(data,legacy){
