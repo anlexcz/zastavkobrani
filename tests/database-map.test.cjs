@@ -38,3 +38,26 @@ test('approved merge preserves both legacy identities and retired UUID without g
  assert.equal(aliases.get('old2'),'uuid');
  assert.equal(aliases.get('retired'),'uuid');
 });
+test('showStops restores hidden stops when leaving district mode',async()=>{
+ const {createMapLayerControls}=await import('../js/ui.js');
+ const origStorage=global.localStorage,origDoc=global.document;
+ const elements=new Map(),events=new Map(),applied=[];
+ const $=id=>{if(!elements.has(id))elements.set(id,{checked:false,hidden:true,addEventListener:(type,fn)=>events.set(id+type,fn),setAttribute(){}});return elements.get(id)};
+ global.localStorage={getItem:()=>JSON.stringify({stops:false,polygons:true}),setItem(){}};
+ global.document={addEventListener(){}};
+ try{
+  const c=createMapLayerControls({$,getMap:()=>({}),setMapOverlayVisibility:(_,prefs)=>applied.push({...prefs})});
+  c.setReady(true);$('layer-districts').checked=true;events.get('layer-districtschange')();
+  c.showStops();
+  assert.equal($('layer-stops').checked,true);
+  assert.equal($('layer-districts').checked,false);
+  assert.deepEqual(applied.at(-1),{stops:true,polygons:true,districts:false});
+ }finally{if(origStorage===undefined)delete global.localStorage;else global.localStorage=origStorage;if(origDoc===undefined)delete global.document;else global.document=origDoc;}
+});
+test('unclassified stop cannot start a game action or request GPS',async()=>{
+ const {createGameActions}=await import('../js/game-actions.js');
+ let info='',rendered=0;
+ const actions=createGameActions({getSelectedStop:()=> 'x',STOP_BY_ID:new Map([['x',{id:'x',cats:[]}]]),note:v=>info=v,render:()=>rendered++});
+ await actions.doGpsAction('capture');
+ assert.match(info,/není zařazena/);assert.equal(rendered,1);
+});

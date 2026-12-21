@@ -15,8 +15,9 @@ const cost=s?actionCost(s,"capture",!!rec?.owner):Infinity;
 const maintainCost=s?actionCost(s,"maintain"):Infinity;
 const selfCooldown=false; // Jediný cooldown je ochrana území po akci.
 const locationState=s?stopLocationState(s):{ok:false,status:"Poloha nedostupná",distance:null};
-const captureTimeBlocked=mine||protectionOther||remaining()<cost;
-const maintainTimeBlocked=!mine||protectedNow||remaining()<maintainCost;
+const eligible=!!s?.cats?.length;
+const captureTimeBlocked=!eligible||mine||protectionOther||remaining()<cost;
+const maintainTimeBlocked=!eligible||!mine||protectedNow||remaining()<maintainCost;
 $("sheet").classList.toggle("sheet-stop",getActiveScreen()==="stop");
 $("sheet").style.setProperty("--sheet-owner-color",owner?.color||"#929292");
 $("stop-owner-heading").textContent=owner?"Vlastní "+playerLabel(owner.id):"Neobsazená zastávka";
@@ -30,12 +31,12 @@ const capture=$("capture"),maintain=$("maintain");
 capture.hidden=mine;maintain.hidden=!mine;
 capture.disabled=!s||captureTimeBlocked||!locationState.ok||isActionBusy();
 capture.dataset.block=captureTimeBlocked?"time":locationState.ok?"":"location";
-capture.textContent=mine?"Tvoje zastávka":protectionOther?
+capture.textContent=s&&!eligible?"Dočasně nezařazeno do hry":mine?"Tvoje zastávka":protectionOther?
   "Převzetí za "+stopCountdown(rec.protectedUntil):remaining()<cost?
   "Nedostatek akčních bodů (potřeba "+cost+")":(rec?.owner?"Převzít · ":"Obsadit · ")+cost+" akčních bodů";
 maintain.disabled=!s||maintainTimeBlocked||!locationState.ok||isActionBusy();
 maintain.dataset.block=maintainTimeBlocked?"time":locationState.ok?"":"location";
-maintain.textContent=protectedNow?"Údržba za "+stopCountdown(rec.protectedUntil):remaining()<maintainCost?"Nedostatek akčních bodů (potřeba "+maintainCost+")":"Udržet · "+maintainCost+" akčních bodů";
+maintain.textContent=s&&!eligible?"Dočasně nezařazeno do hry":protectedNow?"Údržba za "+stopCountdown(rec.protectedUntil):remaining()<maintainCost?"Nedostatek akčních bodů (potřeba "+maintainCost+")":"Udržet · "+maintainCost+" akčních bodů";
 for(const button of [capture,maintain]){const label=button.textContent;button.setAttribute("aria-label",label);if(label.endsWith(" akčních bodů")){button.textContent=label.slice(0,-" akčních bodů".length);button.insertAdjacentHTML("beforeend",globalThis.ZBIcons.unit("zap"));}}
 $("stop-location-status").textContent=locationState.status;
 $("stop-distance").textContent=locationState.distance===null?"—":formatStopDistance(locationState.distance);

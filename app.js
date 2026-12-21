@@ -73,6 +73,7 @@ map.on("load",()=>{
   mapLayers.setReady(true);
   setMapOverlayVisibility(map,mapLayers.prefs());
   render();
+  document.documentElement.dataset.mapReady="true";
 });
 // Základem je funkční oficiální Liberty. Neztrácíme zdroje, glyphs ani sprite.
 const mapError=$("map-error");

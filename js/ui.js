@@ -43,5 +43,5 @@ function setupMapLayerControls(){
 setupMapLayerControls();
 
 
-return {prefs:()=>layerPrefs,setReady:value=>{mapStopLayersReady=!!value},showStops:()=>{const el=$("layer-districts");if(el)el.checked=false;setLayerPrefs("districts",false);}};
+return {prefs:()=>layerPrefs,setReady:value=>{mapStopLayersReady=!!value},showStops:()=>{const el=$("layer-districts");if(el)el.checked=false;const stops=$("layer-stops");if(stops)stops.checked=true;setLayerPrefs("districts",false);setLayerPrefs("stops",true);}};
 }

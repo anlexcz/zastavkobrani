@@ -8,6 +8,7 @@ let gpsBusy=false;
 async function doGpsAction(action){
   const stop=STOP_BY_ID.get(getSelectedStop());
   if(!stop||gpsBusy)return;
+  if(!stop.cats?.length){note("Zastávka není zařazena do hry.");render();return;}
   if(navigator.onLine===false){note("Bez připojení nelze provést herní akci.");render();return;}
   if(!stopLocationState(stop).ok){note("Nejsi v ověřeném 30m dosahu zastávky.");render();return;}
   const startingPlayer=getState().selected, startingStop=getSelectedStop();
