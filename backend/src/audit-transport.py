@@ -42,7 +42,7 @@ def audit(pid_path,gtfs_path,map_data):
                 for r in routes.values() if r['route_type']=='3' and category(r)!=heuristic(r['route_short_name'])]}
         if pid_path is None:return report
         pid_hash=sha(pid_path)
-        if map_data.get('sourceHash') and map_data['sourceHash']!=pid_hash:
+        if map_data.get('sourceHash')!=pid_hash:
             raise ValueError('PID JSON does not match the map source hash')
         pid=json.loads(Path(pid_path).read_text(encoding='utf-8-sig'))
         source={s['id']:s for g in pid['stopGroups'] for s in g['stops']}
@@ -56,7 +56,7 @@ def audit(pid_path,gtfs_path,map_data):
             if r['route_id'] not in routes:raise ValueError('Unknown GTFS route')
             served[r['stop_id']].add(r['route_id'])
         report.update(pid_sha256=pid_hash,pid_generated=pid.get('generatedAt'),map_version=map_data['version'])
-        differences=[]; missing=[]; unknown=[]; matched=0
+        differences=[]; missing=[]; unknown=[]; matched=0; observed_none=[]
         for t in map_data['territories']:
             observed=set(); substitute=set(); unmatched=[]; absent=[]; unclassified=[]
             for p in t['points']:
@@ -65,7 +65,7 @@ def audit(pid_path,gtfs_path,map_data):
                 if sid not in source:absent.append(sid);continue
                 ids=source[sid].get('gtfsIds') or []
                 if isinstance(ids,str):ids=ids.split(',')
-                ids=set(ids)&gtfs_stops
+                ids={str(i).strip() for i in ids}&gtfs_stops
                 if not ids:ids=physical.get(sid,set())
                 if not ids:unmatched.append(sid);continue
                 matched+=1
@@ -78,8 +78,9 @@ def audit(pid_path,gtfs_path,map_data):
             record={'id':t['id'],'name':t['name'],'map_categories':sorted(t['cats']),'gtfs_categories':sorted(observed),'substitute_categories':sorted(substitute)}
             if absent:missing.append({**record,'missing_pid_ids':absent})
             if unmatched or unclassified:unknown.append({**record,'unmatched_pid_ids':unmatched,'unknown_routes':sorted(set(unclassified))})
+            if not observed:observed_none.append(record)
             if set(t['cats'])!=observed:differences.append(record)
-        report.update(territories=len(map_data['territories']),matched_points=matched,missing_in_pid=missing,unmatched=unknown,category_differences=differences)
+        report.update(territories=len(map_data['territories']),matched_points=matched,missing_in_pid=missing,unmatched=unknown,category_differences=differences,no_regular_categories=observed_none)
         return report
 
 if __name__=='__main__':
