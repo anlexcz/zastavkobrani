@@ -31,3 +31,6 @@ jobs:
           node --check pid-prague.js
       - name: Data and map unit tests
         run: node --test tests/*.test.cjs
+      - name: Backend unit tests
+        working-directory: backend
+        run: npm test

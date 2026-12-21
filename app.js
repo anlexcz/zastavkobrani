@@ -12,6 +12,8 @@ import {createDailyScreen} from "./js/screens/daily.js";
 import {createRankingScreen} from "./js/screens/ranking.js";
 import {createProfileScreen} from "./js/screens/profile.js";
 import {createStopScreen} from "./js/screens/stop.js";
+import {normalizeDatabaseMap,districtSummary} from "./js/database-map.js";
+import {buildStrategicMap} from "./js/strategic-map.js";
 import {createMapLayerControls} from "./js/ui.js";
 // Celopražský statický výřez auditu PID 19. 11. 2026, bez odhadovaných bodů.
 const databaseMode=location.hostname==="zastavkobrani.local";
@@ -24,8 +26,13 @@ if(databaseMode){
  if(!Array.isArray(databaseMap.territories)||!databaseMap.territories.length)throw Error("Prázdná mapa");
  }catch(error){const el=document.getElementById("map-error");el.hidden=false;el.textContent="Databázová mapa nedostupná: "+error.message;throw error;}
 }
-const STOPS = databaseMap?databaseMap.territories.map(t=>({...t,points:t.points.map(p=>({...p,platform:p.platform||"",cats:t.cats,insidePrague:false,review:"GPS dosud neschváleno"}))})):PID_PRAGUE;
-if(databaseMap)document.querySelector(".test-label").textContent="DATABÁZOVÁ MAPA · LOKÁLNÍ DEMO";
+const normalized=databaseMap?normalizeDatabaseMap(databaseMap,PID_PRAGUE):null;
+const STOPS=normalized?.stops||PID_PRAGUE;
+const legacyAliases=normalized?.aliases||new Map();
+if(databaseMap)Object.assign(databaseMap,buildStrategicMap(STOPS));
+const DISTRICTS=new Map((databaseMap?.areas||[]).map(a=>[a.id,{...a,stops:[]}]));
+for(const stop of STOPS)DISTRICTS.get(stop.areaId)?.stops.push(stop);
+if(databaseMap){document.querySelector(".test-label").textContent="DATABÁZOVÁ MAPA · LOKÁLNÍ DEMO";document.getElementById("gps-toggle").disabled=true;}
 const gameStorage=databaseMap?{getItem:k=>localStorage.getItem(k+"-db-"+databaseMap.version),setItem:(k,v)=>localStorage.setItem(k+"-db-"+databaseMap.version,v),removeItem:k=>localStorage.removeItem(k+"-db-"+databaseMap.version)}:localStorage;
 // Index pro opakované přístupy k herním územím bez lineárního procházení celé Prahy.
 const STOP_BY_ID = new Map(STOPS.map(stop => [stop.id, stop]));
@@ -35,15 +42,16 @@ const PLAYERS=DEMO_PLAYERS;
 // Oddělený scénář s deseti hráči a strategickými polygony.
 const STORAGE=STORAGE_KEY;
 const $=id=>document.getElementById(id);
+$("district-layer-option").hidden=!databaseMap;
 const mapLayers=createMapLayerControls({$,getMap:()=>map,setMapOverlayVisibility});
 // Herní stav má jednoho vlastníka; obrazovky čtou aktuální stav přes rozhraní.
-const gameModel=createGameModel({STOPS,PLAYERS,ROUTE_22_SEED,RULES,captureBreakdown,holdingBreakdown,ACTIVE_SCORE_BONUSES,getState:()=>state,persist:()=>persist()});
+const gameModel=createGameModel({STOPS,PLAYERS,ROUTE_22_SEED,RULES,captureBreakdown,holdingBreakdown,ACTIVE_SCORE_BONUSES,getState:()=>state,persist:()=>persist(),legacyAliases});
 const {challengeStopForDay,init,award,captureScore,holdingScore,closeDays,spentAP,remaining,owned,total,challengeStop,visitsFor}=gameModel;
 function load(){return loadStoredGame(()=>init(!databaseMap),gameStorage)}
 let state=load(),selectedStop=null;
 function persist(){saveStoredGame(state,gameStorage)}
 let gpsController=null;
-function stopLocationState(stop){return deriveStopLocationState(stop,gpsController?.snapshot())}
+function stopLocationState(stop){if(databaseMap)return {ok:false,status:"GPS dosud neschváleno",distance:null};return deriveStopLocationState(stop,gpsController?.snapshot())}
 // MapLibre + vlastní vektorový styl. Herní stav zůstává oddělený od podkladu.
 const savedMapView=loadMapView(localStorage);
 const map = new maplibregl.Map({
@@ -61,7 +69,7 @@ map.on("load",()=>{
     note("");
     $("sheet").scrollTop=0;
     openScreen("stop");
-  },PLAYERS,state.stops,databaseMap);
+  },PLAYERS,state.stops,databaseMap,id=>openDistrict(id,"map"));
   mapLayers.setReady(true);
   setMapOverlayVisibility(map,mapLayers.prefs());
   render();
@@ -93,9 +101,9 @@ map.on("style.load",()=>{
   }
 });
 map.on("error",event=>console.warn("MapLibre:",event.error?.message||event.error));
-let activeScreen="map",otherPlayer=null,statPeriod="30",stopReturn="map";
+let activeScreen="map",otherPlayer=null,statPeriod="30",stopReturn="map",selectedDistrict=null,districtReturn="map";
 const tabMemory={map:"map",daily:"daily",ranking:"ranking",profile:"profile"};
-const tabFor=name=>name==="stop"?tabFor(stopReturn):name==="player"?"ranking":name.startsWith("profile")?"profile":name;
+const tabFor=name=>name==="stop"?tabFor(stopReturn):name==="district"?tabFor(districtReturn):name==="player"?"ranking":name.startsWith("profile")?"profile":name;
 let rankingPeriod="30";
 let dailyHistoryExpanded=false;
 let profileEventsExpanded=false;
@@ -113,7 +121,7 @@ function openScreen(name,{historyMode="push",restore=false}={}){
   closeScoreDetailIfOpen();
   if(name==="stop"&&activeScreen!=="stop"&&historyMode!=="none")stopReturn=activeScreen;
   activeScreen=name;
-  if(name!=="stop")tabMemory[tabFor(name)]=name;
+  if(name!=="stop"&&name!=="district")tabMemory[tabFor(name)]=name;
   const visible=name!=="map";
   $("sheet").hidden=!visible;
   const isStop=name==="stop";
@@ -129,7 +137,7 @@ function openScreen(name,{historyMode="push",restore=false}={}){
   if(name==="profile-settings")populateProfileSettings();
   if(visible){$("map-search-panel").hidden=true;$("map-search-toggle").setAttribute("aria-expanded","false");}
   if(visible)$("sheet").scrollTop=0;
-  const hash=encodeGameRoute({screen:name,player:otherPlayer,stop:selectedStop,returnScreen:stopReturn});
+  const hash=encodeGameRoute({screen:name,player:otherPlayer,stop:selectedStop,district:selectedDistrict,districtReturn,returnScreen:stopReturn});
   if(historyMode!=="none"&&location.hash!==hash)history[historyMode==="replace"?"replaceState":"pushState"](null,"",location.pathname+location.search+hash);
   render();
   if(visible&&(restore||screenScroll.has(name)))$("sheet").scrollTop=screenScroll.get(name)||0;
@@ -205,7 +213,7 @@ for(const b of document.querySelectorAll("[data-open-screen]")) b.onclick=()=>op
 $("show-challenge").onclick=()=>{
   const s=challengeStop();
   if(!s)return;
-  openScreen("map");
+  openScreen("map");mapLayers.showStops();
   gpsController?.stopFollowing();map.flyTo({center:[s.lon,s.lat],zoom:15.3,essential:true});
 };
 // Výběr GIS vrstvy neuzavírá detail.
@@ -269,6 +277,7 @@ function render(){closeDays();const p=PLAYERS.find(x=>x.id===state.selected);$("
 refreshStopMapColors(map,state.stops,PLAYERS,selectedStop);
 refreshGameHighlights(map,state.stops,state.selected,$("owner-filter").value,$("visited-filter").checked?visitedStops(state,state.selected):null,visitsFor(state.selected)?null:challengeStop()?.id);
 const {stop:s,locationState}=renderStop();
+if(databaseMap)$("stop-request-location").hidden=true;
 const challenge=challengeStop(),done=visitsFor(state.selected);
 $("challenge").textContent=challenge?.name||"Není dostupná";
 const streak=dailyStreak(state.visits,state.selected,gameDay());$("daily-streak").innerHTML='<strong>'+streak+' dní v sérii</strong><span>64 zastávkobodů za splnění · bonus 256 každých 7 dní</span><div class="streak-track">'+Array.from({length:7},(_,i)=>'<i class="'+(i<(streak?((streak-1)%7)+1:0)?"is-done":"")+'"></i>').join("")+'</div>';
@@ -287,7 +296,9 @@ renderRanking();
 if(activeScreen==="profile"||activeScreen==="profile-stops")renderOwnedStops();
 if(activeScreen==="profile-activity")renderProfileEvents();
 if(activeScreen==="profile-statistics")renderStatistics();
-if(activeScreen==="player")renderOtherPlayer();}
+if(activeScreen==="player")renderOtherPlayer();
+if(databaseMap)refreshDistrictColors(map,DISTRICTS,state.stops,PLAYERS);
+if(activeScreen==="district"||activeScreen==="profile-districts")renderDistricts();}
 $("player").innerHTML=PLAYERS.map(p=>'<option value="'+p.id+'">'+p.name+'</option>').join("");
 $("player").addEventListener("change",e=>{state.selected=e.target.value;confirmingCapture=false;profileEventsExpanded=false;persist();note("");render()});
 const gameActions=createGameActions({
@@ -313,10 +324,35 @@ function renderOtherPlayer(){
 }
 $("leaderboard").addEventListener("click",e=>{const b=e.target.closest("[data-player-id]");if(!b)return;otherPlayer=b.dataset.playerId;openScreen(otherPlayer===state.selected?"profile":"player")});
 $("other-stops").addEventListener("click",e=>{const b=e.target.closest("[data-other-stop]");if(!b)return;selectedStop=b.dataset.otherStop;selectedPlatform=null;confirmingCapture=false;openScreen("stop")});
+function openDistrict(id,from="profile-districts"){
+ if(!DISTRICTS.has(id))return;
+ selectedDistrict=id;districtReturn=from;openScreen("district");
+}
+function renderDistricts(){
+ if(!databaseMap)return;
+ const visited=visitedStops(state,state.selected);
+ const summary=a=>districtSummary(a.stops,state.stops,visited,state.selected);
+ if(activeScreen==="profile-districts"){
+  $("district-list").innerHTML=[...DISTRICTS.values()].sort((a,b)=>a.name.localeCompare(b.name,"cs")).map(a=>{
+   const d=summary(a);
+   return '<button class="owned-row" data-district="'+escapeStopText(a.id)+'"><span class="owned-row-main"><strong>' +escapeStopText(a.name)+'</strong></span><span class="owned-row-side">'+d.discovered+' / '+d.total+' ›</span></button>';
+  }).join("");
+  return;
+ }
+ const a=DISTRICTS.get(selectedDistrict);if(!a)return;
+ const d=summary(a);
+ $("district-name").textContent=a.name;
+ $("district-summary").innerHTML=metricRow("Vládce",d.ruler?playerLabel(d.ruler):"Bez vládce")+metricRow("Vlastním",d.mine+" / "+d.total)+metricRow("Navštíveno",d.discovered+" / "+d.total)+
+  d.ranking.map(([id,n])=>metricRow(playerLabel(id),n)).join("");
+ $("district-stops").innerHTML=[...a.stops].sort((a,b)=>a.name.localeCompare(b.name,"cs")).map(s=>'<button class="owned-row" data-district-stop="'+escapeStopText(s.id)+'"><strong>'+escapeStopText(s.name)+'</strong><span>›</span></button>').join("")||'<p class="empty-state">Žádné zastávky.</p>';
+}
+$("district-list").onclick=e=>{const b=e.target.closest("[data-district]");if(b)openDistrict(b.dataset.district)};
+$("district-stops").onclick=e=>{const b=e.target.closest("[data-district-stop]");if(b){selectedStop=b.dataset.districtStop;selectedPlatform=null;confirmingCapture=false;openScreen("stop")}};
+$("district-back").onclick=()=>openScreen(districtReturn);
 const normalizeSearch=s=>String(s).normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("cs");
 $("map-search-toggle").onclick=()=>{const panel=$("map-search-panel");panel.hidden=!panel.hidden;$("map-search-toggle").setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden)$("map-search-input").focus()};
 $("map-search-input").oninput=()=>{const q=normalizeSearch($("map-search-input").value.trim());$("map-search-results").innerHTML=q?STOPS.filter(s=>normalizeSearch(s.name).includes(q)).slice(0,30).map(s=>'<button data-result-stop="'+escapeStopText(s.id)+'">'+escapeStopText(s.name)+'</button>').join("")||'<p>Žádné výsledky.</p>':""};
-$("map-search-results").onclick=e=>{const b=e.target.closest("[data-result-stop]");if(!b)return;const s=STOP_BY_ID.get(b.dataset.resultStop);if(!s)return;$("map-search-panel").hidden=true;$("map-search-toggle").setAttribute("aria-expanded","false");gpsController?.stopFollowing();map.flyTo({center:[s.lon,s.lat],zoom:15.4});selectedStop=s.id;selectedPlatform=null;confirmingCapture=false;openScreen("stop")};
+$("map-search-results").onclick=e=>{const b=e.target.closest("[data-result-stop]");if(!b)return;const s=STOP_BY_ID.get(b.dataset.resultStop);if(!s)return;$("map-search-panel").hidden=true;$("map-search-toggle").setAttribute("aria-expanded","false");mapLayers.showStops();gpsController?.stopFollowing();map.flyTo({center:[s.lon,s.lat],zoom:15.4});selectedStop=s.id;selectedPlatform=null;confirmingCapture=false;openScreen("stop")};
 $("profile-edit").onclick=()=>openScreen("profile-settings");
 $("settings-back").onclick=()=>openScreen("profile");
 $("owned-sort").onchange=renderOwnedStops;$("events-filter").onchange=renderProfileEvents;
@@ -385,11 +421,16 @@ $("maintain").onclick=()=>doGpsAction("maintain");
 $("daily-visit").onclick=()=>doGpsAction("visit");
 $("reset").onclick=()=>{if(!confirm("Opravdu resetovat testovací data linky 22?"))return;gameStorage.removeItem(STORAGE);state=init(!databaseMap);persist();selectedStop=null;note("Test byl vynulován.");openScreen("profile")};
 gpsController=createGpsController({map,maplibregl,render,note,$});
-window.addEventListener("storage",e=>{if(e.key===STORAGE){state=load();render()}});
+window.addEventListener("storage",e=>{if(e.key===(databaseMap?STORAGE+"-db-"+databaseMap.version:STORAGE)){state=load();render()}});
 function restoreRoute(){
  const r=decodeGameRoute(location.hash);
  otherPlayer=PLAYERS.some(p=>p.id===r.player)?r.player:null;
- selectedStop=STOP_BY_ID.has(r.stop)?r.stop:null;selectedPlatform=null;confirmingCapture=false;stopReturn=r.returnScreen;
+ const resolved=legacyAliases.get(r.stop)||r.stop;
+ selectedDistrict=DISTRICTS.has(r.district)?r.district:null;
+ if(r.screen==="district"&&!selectedDistrict)r.screen="map";
+ if(r.returnScreen==="district"&&!selectedDistrict)r.returnScreen="map";
+ selectedStop=STOP_BY_ID.has(resolved)?resolved:null;selectedPlatform=null;confirmingCapture=false;stopReturn=r.returnScreen;
+ if(selectedDistrict)districtReturn=r.districtReturn==="profile-districts"?"profile-districts":"map";
  if(r.screen==="player"&&!otherPlayer)r.screen="ranking";
  if(r.screen==="stop"&&!selectedStop)r.screen="map";
  if(stopReturn==="player"&&!otherPlayer)stopReturn="ranking";

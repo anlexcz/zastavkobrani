@@ -6,10 +6,10 @@ function loadLayerPrefs(){
   try {
     const stored=JSON.parse(localStorage.getItem(LAYER_PREFS_KEY));
     if(stored&&typeof stored==="object")return {
-      stops:stored.stops!==false,polygons:stored.polygons!==false
+      stops:stored.stops!==false,polygons:stored.polygons!==false,districts:false
     };
   } catch(error){console.warn("Nastavení vrstev nelze načíst:",error)}
-  return {stops:true,polygons:true};
+  return {stops:true,polygons:true,districts:false};
 }
 let layerPrefs=loadLayerPrefs();
 let mapStopLayersReady=false;
@@ -24,6 +24,8 @@ function setupMapLayerControls(){
   const checkStops=$("layer-stops"),checkPolygons=$("layer-polygons");
   checkStops.checked=layerPrefs.stops;
   checkPolygons.checked=layerPrefs.polygons;
+  const districts=$("layer-districts");
+  districts?.addEventListener("change",()=>setLayerPrefs("districts",districts.checked));
   button.addEventListener("click",()=>{
     const open=panel.hidden;
     panel.hidden=!open;
@@ -41,5 +43,5 @@ function setupMapLayerControls(){
 setupMapLayerControls();
 
 
-return {prefs:()=>layerPrefs,setReady:value=>{mapStopLayersReady=!!value}};
+return {prefs:()=>layerPrefs,setReady:value=>{mapStopLayersReady=!!value},showStops:()=>{const el=$("layer-districts");if(el)el.checked=false;setLayerPrefs("districts",false);}};
 }

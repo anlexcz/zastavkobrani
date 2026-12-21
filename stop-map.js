@@ -22,20 +22,21 @@ const CLUSTER_VISIBLE_ZOOM = 11.6;
 const STOP_DOTS_MIN_ZOOM = 0;
 const MAP_OVERLAY_LAYER_IDS = Object.freeze({
   stops:["game-territory","game-cluster","game-cluster-count","game-territory-label",
-    "game-platform","game-platform-metro","game-platform-label",
+    "game-platform","game-platform-metro","game-platform-label","game-daily-ring",
     "game-territory-area-fill","game-territory-area-outline"],
-  polygons:["game-district-fill","game-district-line","game-strategic-fill","game-owner-border-glow","game-owner-border","game-owner-border-highlight"]
+  districts:["game-district-fill","game-district-line","game-district-label"],
+  polygons:["game-strategic-fill","game-owner-border-glow","game-owner-border","game-owner-border-highlight"]
 });
-let mapOverlayState = {stops:true,polygons:true};
+let mapOverlayState = {stops:true,polygons:true,districts:false};
 
 function setMapOverlayVisibility(map, next) {
   mapOverlayState={...mapOverlayState,...next};
   for(const [type,ids] of Object.entries(MAP_OVERLAY_LAYER_IDS)){
     for(const id of ids){
-      if(map.getLayer(id))map.setLayoutProperty(id,"visibility",mapOverlayState[type]?"visible":"none");
+      if(map.getLayer(id))map.setLayoutProperty(id,"visibility",(type==="districts"?mapOverlayState.districts:!mapOverlayState.districts&&mapOverlayState[type])?"visible":"none");
     }
   }
-  if(mapOverlayState.stops)refreshVisibleAreas(map);
+  if(mapOverlayState.stops&&!mapOverlayState.districts)refreshVisibleAreas(map);
   else {
     areaGeneration++;
     const source=map.getSource("game-territory-areas");
@@ -98,7 +99,7 @@ function platformGeoJSON(territories, ownership, players) {
 // Počet nakreslených polygonů odpovídá pouze okolí aktuálního výřezu.
 // Unie se kešují; při oddálení Prahy nic nespočítáváme.
 function refreshVisibleAreas(map) {
-  if(!mapOverlayState.stops || !map.getZoom || !map.getBounds || !map.getSource("game-territory-areas"))return;
+  if(mapOverlayState.districts || !mapOverlayState.stops || !map.getZoom || !map.getBounds || !map.getSource("game-territory-areas"))return;
   const generation=++areaGeneration;
   if(map.getZoom()<TERRITORY_AREA_ZOOM) {
     map.getSource("game-territory-areas").setData(geoCollection([]));
@@ -208,12 +209,20 @@ function createRingIcon(iconId, map, players) {
   map.addImage(iconId,context.getImageData(0,0,104,104),{pixelRatio:2});
 }
 
-function installStopMap(map, territories, showTerritory, players=[], ownership={}, databaseMap=null) {
+function installStopMap(map, territories, showTerritory, players=[], ownership={}, databaseMap=null,showDistrict=()=>{}) {
   if(stopMapInitialized) return;
   stopMapInitialized=true;
-  activeStrategic=databaseMap?geoCollection([]):PID_STRATEGIC_POLYGONS;
-  activeBoundaries=databaseMap?[]:PID_OWNER_BOUNDARIES;
-  if(databaseMap){map.addSource('game-districts',{type:'geojson',data:geoCollection(databaseMap.areas.map(a=>({type:'Feature',geometry:a.geometry,properties:{name:a.name}})))});map.addLayer({id:'game-district-fill',type:'fill',source:'game-districts',paint:{'fill-color':'#758c9b','fill-opacity':0.09}});map.addLayer({id:'game-district-line',type:'line',source:'game-districts',paint:{'line-color':'#9aaab5','line-width':1.4,'line-opacity':0.8}});}
+  activeStrategic=databaseMap?databaseMap.strategic:PID_STRATEGIC_POLYGONS;
+  activeBoundaries=databaseMap?databaseMap.boundaries:PID_OWNER_BOUNDARIES;
+  if(databaseMap){
+    map.addSource("game-districts",{type:"geojson",data:geoCollection(databaseMap.areas.map(a=>({type:"Feature",geometry:a.geometry,properties:{id:a.id,name:a.name,color:"#758c9b"}})))});
+    map.addLayer({id:"game-district-fill",type:"fill",source:"game-districts",paint:{"fill-color":["get","color"],"fill-opacity":.28}});
+    map.addLayer({id:"game-district-line",type:"line",source:"game-districts",paint:{"line-color":"#9aaab5","line-width":1.4,"line-opacity":.8}});
+    map.addLayer({id:"game-district-label",type:"symbol",source:"game-districts",minzoom:10.2,
+      layout:{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":12},
+      paint:{"text-color":"#e3e3e3","text-halo-color":"#181a1c","text-halo-width":1.5}});
+    map.on("click","game-district-fill",e=>{if(mapOverlayState.districts)showDistrict(e.features?.[0]?.properties?.id);});
+  }
   clusterPlayers=players;
   territoryPoints=territories;
   currentOwnership=ownership;
@@ -330,6 +339,7 @@ function installStopMap(map, territories, showTerritory, players=[], ownership={
   map.on("moveend",()=>refreshVisibleAreas(map));
   refreshVisibleAreas(map);
   const selectFeature=e=>{
+    if(mapOverlayState.districts)return;
     const p=e.features?.[0]?.properties;
     if(!p?.territoryId)return;
     showTerritory(p.territoryId,p.pointId||null);
@@ -393,4 +403,19 @@ function refreshGameHighlights(map,ownership,player,filter,visited,dailyId){
  for(const id of ["game-territory","game-platform","game-platform-metro"])if(map.getLayer(id))map.setPaintProperty(id,"circle-opacity",["case",expr,1,.22]);
  if(map.getLayer("game-strategic-fill"))map.setPaintProperty("game-strategic-fill","fill-opacity",["case",expr,.20,.045]);
  map.setFilter("game-daily-ring",["==",["get","territoryId"],dailyId||""]);
+}
+
+// The current demo owner map is not a database ownership record.
+let lastDistrictColorKey=null;
+function refreshDistrictColors(map,districts,ownership,players){
+ const source=map.getSource("game-districts");if(!source)return;
+ const features=[...districts.values()].map(a=>{
+  const counts=new Map();
+  for(const s of a.stops){const id=ownership[s.id]?.owner;if(id)counts.set(id,(counts.get(id)||0)+1);}
+  const ranking=[...counts].sort((a,b)=>b[1]-a[1]);
+  const ruler=ranking[0]?.[1]>=3&&ranking[0][1]!==ranking[1]?.[1]?ranking[0][0]:null;
+  return {type:"Feature",geometry:a.geometry,properties:{id:a.id,name:a.name,color:players.find(p=>p.id===ruler)?.color||"#758c9b"}};
+ });
+ const key=JSON.stringify(features.map(f=>f.properties.color));
+ if(key!==lastDistrictColorKey){lastDistrictColorKey=key;source.setData(geoCollection(features));}
 }

@@ -8,7 +8,7 @@ import {DAILY_STOP_SCHEDULE} from "./daily-stops.generated.js";
  */
 export function isEligibleDailyStop(stop){
   return !!stop&&Array.isArray(stop.cats)&&stop.cats.length>0&&
-    Array.isArray(stop.points)&&stop.points.some(p=>p.insidePrague&&!p.isMetro);
+    (stop.dailyEligible===true||Array.isArray(stop.points)&&stop.points.some(p=>p.insidePrague&&!p.isMetro));
 }
 export function fallbackDailyStop(day,stops){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!stops.length)return null;
@@ -21,11 +21,11 @@ export function fallbackDailyStop(day,stops){
   }
   return null;
 }
-export function resolveDailyStop(day,stops,schedule=DAILY_STOP_SCHEDULE){
+export function resolveDailyStop(day,stops,schedule=DAILY_STOP_SCHEDULE,aliases=new Map()){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
   const stopId=schedule?.overrides?.[day]||schedule?.days?.[day];
   if(stopId){
-    const stop=stops.find(s=>s.id===stopId);
+    const stop=stops.find(s=>s.id===(aliases.get(stopId)||stopId));
     // Chybějící nebo neplatná publikovaná ID nevytvářejí další nejednotný los.
     if(!isEligibleDailyStop(stop)){
       console.error("Neplatná publikovaná zastávka dne:",day,stopId);

@@ -134,7 +134,8 @@ test("Mapové úrovně zachovávají 14.5 / 16 / 17.2",()=>{
  assert.equal(map.layers.find(l=>l.id==="game-platform-label").minzoom,17.2);
 });
 test("GPS test používá oddělené localStorage a skutečnou GPS kontrolu",()=>{
- assert.ok(appSource.includes("const STOPS = PID_PRAGUE;"));
+ assert.match(appSource,/const STOPS\s*=normalized\?\.stops\|\|PID_PRAGUE/);
+ assert.match(appSource,/GPS dosud neschváleno/);
  assert.ok(appSource.includes("zastavkobrani-route22-ap-v3"));
  assert.ok(appSource.includes("getCurrentPosition"));
  assert.ok(appSource.includes("distance>30"));

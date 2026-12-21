@@ -2,8 +2,8 @@
 import {gameDay,addDays,diffDays} from "./game-time.js";
 import {resolveDailyStop} from "./daily-stops.js";
 // Lokální demo model; autoritativní serverové transakce jej v produkci nahradí.
-export function createGameModel({STOPS,PLAYERS,ROUTE_22_SEED,RULES,captureBreakdown,holdingBreakdown,ACTIVE_SCORE_BONUSES,getState,persist}){
-function challengeStopForDay(day){return resolveDailyStop(day,STOPS)}
+export function createGameModel({STOPS,PLAYERS,ROUTE_22_SEED,RULES,captureBreakdown,holdingBreakdown,ACTIVE_SCORE_BONUSES,getState,persist,legacyAliases=new Map()}){
+function challengeStopForDay(day){return resolveDailyStop(day,STOPS,undefined,legacyAliases)}
 function init(withSeed=true){
  const day=gameDay(),now=new Date(),stops={},ledger=[],events=[];
  if(withSeed)ROUTE_22_SEED.forEach((name,index)=>{

@@ -1,0 +1,30 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const legacy=[{id:'old',cats:['tram'],points:[{id:'1/1',insidePrague:true,isMetro:false}]}];
+const t={id:'uuid',lat:50,lon:14,cats:['tram'],points:[{id:'p',sourceStopId:'1/1',isMetro:false,captureEnabled:false}]};
+test('old IDs map only to unambiguous platform continuity; GPS stays disabled',async()=>{
+ const {normalizeDatabaseMap,buildLegacyAliases}=await import('../js/database-map.js');
+ const {resolveDailyStop}=await import('../js/daily-stops.js');
+ const {stops,aliases}=normalizeDatabaseMap({territories:[t]},legacy);
+ assert.equal(aliases.get('old'),'uuid');
+ assert.equal(stops[0].points[0].insidePrague,false);
+ assert.equal(resolveDailyStop('2026-12-21',stops,{days:{'2026-12-21':'old'}},aliases).id,'uuid');
+ assert.equal(buildLegacyAliases([t,{...t,id:'other'}],legacy).size,0);
+});
+test('district ruler requires a unique lead of at least three',async()=>{
+ const {districtSummary}=await import('../js/database-map.js');
+ const stops=Array.from({length:6},(_,i)=>({id:String(i)}));
+ const ownership=Object.fromEntries(stops.map((s,i)=>[s.id,{owner:i<3?'a':'b'}]));
+ assert.equal(districtSummary(stops,ownership,new Set(),'a').ruler,null);
+ delete ownership['5'];
+ const summary=districtSummary(stops,ownership,new Set(['0']),'a');
+ assert.equal(summary.ruler,'a');assert.equal(summary.discovered,1);
+ delete ownership['0'];assert.equal(districtSummary(stops,ownership,new Set(),'a').ruler,null);
+});
+test('strategic cells are generated from live UUIDs and duplicate centres are omitted',async()=>{
+ const {buildStrategicMap}=await import('../js/strategic-map.js');
+ const result=buildStrategicMap([t,{...t,id:'other',lon:14.001}]);
+ assert.equal(result.strategic.features.length,2);
+ assert.ok(result.boundaries.some(([a,b])=>a==='other'&&b==='uuid'));
+ assert.equal(buildStrategicMap([t,{...t,id:'other'}]).strategic.features.length,0);
+});

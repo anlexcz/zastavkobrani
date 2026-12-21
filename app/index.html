@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="design-system.css?v=2">
-<link rel="stylesheet" href="style.css?v=ui-v9">
+<link rel="stylesheet" href="style.css?v=ui-v10">
 </head>
 <body>
 <div id="map" role="region" aria-label="Mapa herních zastávek Prahy"></div><div id="map-error" class="map-error" hidden></div>
@@ -30,6 +30,7 @@
     <strong>Vrstvy mapy</strong>
     <label><input type="checkbox" id="layer-stops" checked><span>Zastávky</span></label>
     <label><input type="checkbox" id="layer-polygons" checked><span>Barevná území</span></label>
+    <label id="district-layer-option" hidden><input type="checkbox" id="layer-districts"><span>Čtvrti</span></label>
     <label>Vlastnictví<select id="owner-filter"><option value="all">Všechny</option><option value="mine">Moje</option><option value="neutral">Neutrální</option><option value="others">Ostatních</option></select></label><label><input id="visited-filter" type="checkbox">Zvýraznit navštívené</label><small>Území jsou pouze vizuální, ne GPS dosah.</small>
   </div>
 </div>
@@ -96,8 +97,9 @@
 
   </div>
   <div class="screen" id="screen-profile-stops" hidden><button type="button" class="settings-back" data-open-screen="profile">‹ Zpět na profil</button><h1 id="owned-title">Moje zastávky</h1><label class="game-filter">Řazení<select id="owned-sort"><option value="expiry">Naléhavost</option><option value="name">Název</option><option value="income">Denní výnos</option></select></label><div class="owned-list" id="owned-list"></div></div>
-  <div class="screen" id="screen-profile-districts" hidden><button type="button" class="settings-back" data-open-screen="profile">‹ Zpět na profil</button><h1>Moje čtvrti</h1><p class="empty-state">Připravujeme skutečné hranice čtvrtí a jejich přiřazení k zastávkám. Zatím nelze vypočítat průzkum ani vládu.</p></div>
+  <div class="screen" id="screen-profile-districts" hidden><button type="button" class="settings-back" data-open-screen="profile">‹ Zpět na profil</button><h1>Moje čtvrti</h1><div id="district-list"><p class="empty-state">Čtvrti jsou dostupné v databázovém náhledu.</p></div></div>
   <div class="screen" id="screen-profile-statistics" hidden><button type="button" class="settings-back" data-open-screen="profile">‹ Zpět na profil</button><h1>Statistiky</h1><div class="ranking-switch" role="group" aria-label="Období statistik"><button data-stat-period="30" aria-pressed="true">30 dní</button><button data-stat-period="all" aria-pressed="false">Celkem</button></div><div id="profile-statistics" class="profile-links"></div></div>
+  <div class="screen" id="screen-district" hidden><button type="button" class="settings-back" id="district-back">‹ Zpět</button><h1 id="district-name">Čtvrť</h1><div id="district-summary"></div><h2>Zastávky</h2><div id="district-stops"></div></div>
   <div class="screen" id="screen-profile-activity" hidden><button type="button" class="settings-back" data-open-screen="profile">‹ Zpět na profil</button><h1 id="player-events-title">Moje události</h1><p id="events-count" class="muted"></p><label class="game-filter">Typ události<select id="events-filter"><option value="all">Vše</option><option value="actions">Moje akce</option><option value="income">Denní výnos</option><option value="loss">Ztráty</option></select></label><div id="events" class="events"></div><button type="button" id="events-expand" class="history-expand" aria-expanded="false">Zobrazit další události</button></div>
   <div class="screen" id="screen-profile-help" hidden><button type="button" class="settings-back" data-open-screen="profile">‹ Zpět na profil</button><h1>Nápověda</h1><div class="profile-links"><a href="jak-hrat/">Jak hrát ›</a><a href="jak-hrat/pravidla/">Pravidla ›</a><a href="faq/">FAQ ›</a><a href="kontakt/">Kontakt ›</a></div></div>
   <div class="screen" id="screen-player" hidden><button type="button" class="settings-back" data-open-screen="ranking">‹ Zpět na žebříček</button><div class="profile-intro"><div id="other-avatar" class="profile-avatar"></div><div><h1 id="other-name">Hráč</h1><span id="other-handle" class="muted"></span></div></div><div id="other-stats" class="profile-links"></div><h2>Vlastněné zastávky</h2><div id="other-stops" class="owned-list"></div><h2>Ovládané čtvrti</h2><p class="muted">Data čtvrtí zatím nejsou připravena.</p></div>
@@ -143,10 +145,10 @@
 <script src="pid-owner-boundaries.js?v=ui-v3"></script>
 <script src="demo-world.js?v=ui-v3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@7.2.0/turf.min.js"></script>
-<script src="stop-map.js?v=db-v1"></script>
+<script src="stop-map.js?v=db-v2"></script>
 <script src="transport-modes.js?v=ui-v3"></script>
 <script src="scoring.js?v=ui-v3"></script>
 <script src="js/icons.js?v=1"></script>
 <script src="stop-card.js?v=ui-v3"></script>
-<script type="module" src="app.js?v=db-v1"></script>
+<script type="module" src="app.js?v=db-v2"></script>
 <div id="time-popover" role="status" hidden></div></body></html>
