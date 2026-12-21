@@ -12,16 +12,18 @@ export function acceptsGzip(header){
   }
   return (encodings.get('gzip')??encodings.get('*')??0)>0;
 }
-export function createApi(checkDatabase, readMap) {
+export function createApi(checkDatabase, readMap, {auth,allowDraftPreview=false}={}) {
   return createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const send = (status, body) => { res.writeHead(status); res.end(JSON.stringify(body)); };
+    if(auth&&await auth.handle(req,res,send))return;
     if (req.url !== '/api/health' && !(readMap && req.url === '/api/map')) return send(404, { error: 'not_found' });
     if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); return send(405, { error: 'method_not_allowed' }); }
     if(req.url==='/api/map'){
       try{
+        if(auth&&!allowDraftPreview&&!await auth.authorize(req))return send(401,{error:'authentication_required'});
         const timings={},start=performance.now();
         const map=await readMap(timings);
         const serialStart=performance.now();
