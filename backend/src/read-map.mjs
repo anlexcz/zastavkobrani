@@ -40,21 +40,28 @@ export function assembleMap(version,areas,territories,points,categories) {
  }
  return {version:version.version,state:version.state,sourceHash:version.source_hash,areas,territories:[...ids.values()]};
 }
-export async function readMap(pool,preview) {
+export async function readMap(pool,preview,timings={}) {
+ const poolStart=performance.now();
  const client=await pool.connect();
+ timings.pool=performance.now()-poolStart;
  try {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   await client.query("SET LOCAL statement_timeout = '10s'");
+  const versionStart=performance.now();
   const {rows:[v]}=await client.query(mapQueries.version,[preview]);
+  timings.version=performance.now()-versionStart;
   if(!v)throw Error('No map');
   const results=[];
   for(const key of ['areas','territories','points','categories']){
    const start=performance.now();
    const {rows}=await client.query({text:mapQueries[key],values:key==='points'?[v.version,v.source_import_id]:[v.version],query_timeout:12000});
+   timings[key]=performance.now()-start;
    results.push(rows);
    if(process.env.MAP_QUERY_DEBUG==='1')console.log('Map query',key,rows.length,Math.round(performance.now()-start)+'ms');
   }
+  const assembleStart=performance.now();
   const map=assembleMap(v,...results);
+  timings.assemble=performance.now()-assembleStart;
   await client.query('COMMIT');
   return map;
  }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}

@@ -19,3 +19,12 @@ for (const available of [true,false]) {
     assert.equal((await fetch(url + '/api/unknown')).status,404);
   });
 }
+test('map includes timings without changing the map payload',async t=>{
+  const server=createApi(async()=>{},async timings=>{timings.points=12.34;return {state:'draft',territories:[]}});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/map');
+  assert.match(response.headers.get('server-timing'),/points;dur=12.3/);
+  assert.match(response.headers.get('server-timing'),/serialize;dur=/);
+  assert.deepEqual(await response.json(),{state:'draft',territories:[]});
+});

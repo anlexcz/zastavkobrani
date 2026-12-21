@@ -1,13 +1,15 @@
-param([string]$BaseUrl = "http://zastavkobrani.local")
+param([string]$BaseUrl = "http://zastavkobrani.local", [switch]$FullNames)
 $ErrorActionPreference = "Stop"
 $health = Invoke-RestMethod "$BaseUrl/api/health" -TimeoutSec 10
 if ($health.status -ne "ok" -or $health.database -ne "ok") { throw "API health failed" }
 $times = @()
+$serverTimings = @()
 for ($i=0; $i -lt 3; $i++) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $response = Invoke-WebRequest "$BaseUrl/api/map" -UseBasicParsing -TimeoutSec 45
     $clock.Stop()
     $times += [math]::Round($clock.Elapsed.TotalMilliseconds)
+    $serverTimings += [string]$response.Headers["Server-Timing"]
 }
 $map = $response.Content | ConvertFrom-Json
 $areas = @{}; $territories = @{}; $points = @{}
@@ -33,7 +35,9 @@ foreach ($t in $map.territories) {
     territories = $territories.Count
     points = $points.Count
     missingCategories = $missingModes.Count
-    missingCategoryNames = $missingModes
+    missingCategorySample = @($missingModes | Select-Object -First 12)
+    missingCategoryNames = if ($FullNames) { $missingModes } else { @() }
     responseBytes = [Text.Encoding]::UTF8.GetByteCount($response.Content)
     mapMs = $times
+    serverTiming = $serverTimings
 } | ConvertTo-Json -Depth 4

@@ -5,7 +5,7 @@ import { readMap } from './read-map.mjs';
 const config = readConfig();
 const pool = new pg.Pool(config.database);
 pool.on('error', () => console.error('Idle database connection failed'));
-const server = createApi(() => pool.query('SELECT 1'), () => readMap(pool,process.env.MAP_DRAFT_PREVIEW==='1'));
+const server = createApi(() => pool.query('SELECT 1'), timings => readMap(pool,process.env.MAP_DRAFT_PREVIEW==='1',timings));
 server.listen(config.port, config.host, () => console.log('API listening on ' + config.host + ':' + config.port));
 let stopping = false;
 function shutdown() {
