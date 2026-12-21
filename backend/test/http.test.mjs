@@ -28,3 +28,21 @@ test('map includes timings without changing the map payload',async t=>{
   assert.match(response.headers.get('server-timing'),/serialize;dur=/);
   assert.deepEqual(await response.json(),{state:'draft',territories:[]});
 });
+test('map gzip reduces transfer and preserves payload; identity and q=0 remain unchanged',async t=>{
+  const map={state:'draft',territories:Array.from({length:100},(_,id)=>({id,name:'Repeated stop name',cats:['urban_bus']}))};
+  const server=createApi(async()=>{},async()=>map);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const url='http://127.0.0.1:'+server.address().port+'/api/map';
+  const raw=await fetch(url,{headers:{'accept-encoding':'identity'}});
+  const compressed=await fetch(url,{headers:{'accept-encoding':'gzip'}});
+  const refused=await fetch(url,{headers:{'accept-encoding':'gzip;q=0, *;q=1'}});
+  assert.equal(raw.headers.get('content-encoding'),null);
+  assert.equal(compressed.headers.get('content-encoding'),'gzip');
+  assert.equal(compressed.headers.get('vary'),'Accept-Encoding');
+  assert.ok(Number(compressed.headers.get('content-length'))<Number(raw.headers.get('content-length')));
+  assert.equal(refused.headers.get('content-encoding'),null);
+  assert.deepEqual(await compressed.json(),map);
+  assert.deepEqual(await raw.json(),map);
+  assert.deepEqual(await refused.json(),map);
+});

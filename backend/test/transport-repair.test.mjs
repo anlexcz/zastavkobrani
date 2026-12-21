@@ -23,3 +23,9 @@ test('stale audit is rejected; existing categories absent from GTFS are not remo
  assert.equal(plan.additions[0].category,'urban_bus');
  assert.equal(plan.review[0].reason,'existing_category_not_in_gtfs');
 });
+test('empty map and empty GTFS categories still appear in the review list',()=>{
+ const plan=planTransportRepair({...report,category_differences:[],no_regular_categories:[{id,substitute_categories:['urban_bus']}]},map,[]);
+ assert.equal(plan.additions.length,0);
+ assert.equal(plan.review[0].reason,'no_regular_gtfs_service');
+ assert.deepEqual(plan.review[0].substituteCategories,['urban_bus']);
+});

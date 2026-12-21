@@ -1,4 +1,17 @@
 import { createServer } from 'node:http';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+const gzipAsync=promisify(gzip);
+export function acceptsGzip(header){
+  const encodings=new Map();
+  for(const entry of String(header||'').split(',')){
+    const [name,...params]=entry.trim().split(';');
+    const q=params.find(p=>p.trim().toLowerCase().startsWith('q='));
+    const value=q===undefined?1:Number(q.trim().slice(2));
+    encodings.set(name.trim().toLowerCase(),Number.isFinite(value)&&value>=0&&value<=1?value:0);
+  }
+  return (encodings.get('gzip')??encodings.get('*')??0)>0;
+}
 export function createApi(checkDatabase, readMap) {
   return createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -12,8 +25,19 @@ export function createApi(checkDatabase, readMap) {
         const timings={},start=performance.now();
         const map=await readMap(timings);
         const serialStart=performance.now();
-        const body=JSON.stringify(map);
+        let body=Buffer.from(JSON.stringify(map),'utf8');
         timings.serialize=performance.now()-serialStart;
+        const compressStart=performance.now();
+        res.setHeader('Vary','Accept-Encoding');
+        if(acceptsGzip(req.headers['accept-encoding'])){
+          const compressed=await gzipAsync(body,{level:4});
+          if(compressed.length<body.length){
+            body=compressed;
+            res.setHeader('Content-Encoding','gzip');
+          }
+          timings.gzip=performance.now()-compressStart;
+        }
+        res.setHeader('Content-Length',body.length);
         timings.total=performance.now()-start;
         res.setHeader('Server-Timing',Object.entries(timings)
           .filter(([name,duration])=>/^[a-z]+$/.test(name)&&Number.isFinite(duration))

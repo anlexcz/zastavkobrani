@@ -30,5 +30,11 @@ export function planTransportRepair(report,map,rows){
   if(absent.length)review.push({id:d.id,name:territory.name,reason:'existing_category_not_in_gtfs',categories:absent});
   else if(!target.size)review.push({id:d.id,name:territory.name,reason:'no_regular_gtfs_service'});
  }
+ for(const record of report.no_regular_categories||[]){
+  if(seen.has(record.id))continue;
+  const territory=territories.get(record.id);
+  if(!territory||!uuid.test(record.id))throw Error('Invalid no-service territory: '+record.id);
+  review.push({id:record.id,name:territory.name,reason:'no_regular_gtfs_service',substituteCategories:record.substitute_categories||[]});
+ }
  return {additions,review};
 }
