@@ -15,6 +15,28 @@ import {createStopScreen} from "./js/screens/stop.js";
 import {normalizeDatabaseMap,districtSummary} from "./js/database-map.js";
 import {buildStrategicMap} from "./js/strategic-map.js";
 import {createMapLayerControls} from "./js/ui.js";
+import {createAuthClient,isDemoMode} from "./js/auth.js";
+const demoMode=isDemoMode();
+const auth=createAuthClient();
+if(!demoMode){
+  const showUnavailable=message=>{
+    const panel=document.createElement("main");
+    panel.style.cssText="max-width:32rem;margin:4rem auto;padding:1.5rem;font:inherit";
+    const title=document.createElement("h1");title.textContent="Zastávkobraní";
+    const detail=document.createElement("p");detail.textContent=message;
+    const link=document.createElement("a");link.href="/app/?demo=1";link.textContent="Otevřít demo";
+    panel.append(title,detail,link);document.body.replaceChildren(panel);
+  };
+  let account;
+  try{account=await auth.me();}
+  catch(error){showUnavailable("Ověření účtu se nezdařilo. Zkus to později.");throw error;}
+  if(!account){
+    location.replace("/prihlaseni/");
+    throw new Error("Authentication required");
+  }
+  showUnavailable("Účet je ověřen. Skutečný herní režim se připravuje.");
+  throw new Error("Real game initialization not yet enabled");
+}
 // Celopražský statický výřez auditu PID 19. 11. 2026, bez odhadovaných bodů.
 const databaseMode=location.hostname==="zastavkobrani.local";
 let databaseMap=null;
