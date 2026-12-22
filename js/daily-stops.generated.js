@@ -77,7 +77,8 @@ export const DAILY_STOP_SCHEDULE=Object.freeze({
     "2027-01-01": "pidg_b8e282e1eec74f5c",
     "2027-01-02": "pidg_b921f717be01ecb9",
     "2027-01-03": "pidg_6487be4829a70f6e",
-    "2027-01-04": "pidg_59bbbef3a5d55a2a"
+    "2027-01-04": "pidg_59bbbef3a5d55a2a",
+    "2027-01-05": "pidg_23342dcd5d4f7753"
   },
   "overrides": {
     "2027-11-17": "pidg_d99633220c6ee5e5"
